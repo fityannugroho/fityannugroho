@@ -39,6 +39,11 @@ export default defineConfig({
         context: "client",
         access: "public",
       }),
+      PUBLIC_TURNSTILE_SITE_KEY: envField.string({
+        optional: true,
+        context: "client",
+        access: "public",
+      }),
     },
   },
 

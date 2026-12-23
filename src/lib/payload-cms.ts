@@ -1,6 +1,7 @@
 import { PUBLIC_PAYLOAD_CMS_URL } from "astro:env/client";
 import type { SupportedLocale } from "./i18n";
-import type { Post, Project } from "./payload-types";
+import type { CmsPage } from "./pages";
+import type { Form, Post, Project } from "./payload-types";
 
 export type MimeType =
   | "png"
@@ -53,6 +54,8 @@ export function stringifySortOptions<T extends string | object = string>(
 export async function getPosts(options?: {
   sort?: SortOptions<Post>;
   locale?: SupportedLocale;
+  limit?: number;
+  categories?: number[];
 }) {
   try {
     const url = new URL(`${payloadApiUrl}/api/posts?depth=2`);
@@ -63,6 +66,15 @@ export async function getPosts(options?: {
 
     if (options?.sort) {
       url.searchParams.append("sort", stringifySortOptions(options.sort));
+    }
+    if (options?.limit) {
+      url.searchParams.set("limit", String(options.limit));
+    }
+    if (options?.categories?.length) {
+      url.searchParams.set(
+        "where[categories][in]",
+        options.categories.join(","),
+      );
     }
 
     const res = await fetch(url);
@@ -76,6 +88,55 @@ export async function getPosts(options?: {
   } catch (error) {
     console.error("[getPosts] Failed to fetch posts:", error);
     return [];
+  }
+}
+
+export async function getPageBySlug(slug: string, locale?: SupportedLocale) {
+  try {
+    const url = new URL(`${payloadApiUrl}/api/pages?depth=2`);
+    url.searchParams.set("where[slug][equals]", slug);
+    if (locale) {
+      url.searchParams.set("locale", locale);
+    }
+
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.error(
+        `[getPageBySlug] API returned ${res.status}: ${res.statusText}`,
+      );
+      return null;
+    }
+
+    const data = (await res.json()) as { docs?: CmsPage[] };
+    return data.docs?.[0] ?? null;
+  } catch (error) {
+    console.error("[getPageBySlug] Failed to fetch page:", error);
+    return null;
+  }
+}
+
+export async function getFormById(id: number, locale?: SupportedLocale) {
+  try {
+    const url = new URL(`${payloadApiUrl}/api/forms/${id}?depth=1`);
+    if (locale) {
+      url.searchParams.set("locale", locale);
+    }
+
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.error(
+        `[getFormById] API returned ${res.status}: ${res.statusText}`,
+      );
+      return null;
+    }
+
+    const data = (await res.json()) as
+      | Form
+      | { errors: Array<{ message: string }> };
+    return "errors" in data ? null : data;
+  } catch (error) {
+    console.error("[getFormById] Failed to fetch form:", error);
+    return null;
   }
 }
 
