@@ -1,0 +1,62 @@
+---
+import { PUBLIC_TURNSTILE_SITE_KEY } from "astro:env/client";
+import { AlertTriangle } from "lucide-react";
+import { Link } from "@/components/Link";
+import PageHeroRenderer from "@/components/PageHeroRenderer";
+import PageLayoutRenderer from "@/components/PageLayoutRenderer";
+import MainLayout from "@/layouts/MainLayout.astro";
+import { getPublishedPageBySlug } from "@/lib/cms-pages";
+import { readLocale } from "@/lib/i18n";
+import { loadPageArchives } from "@/lib/page-archive";
+import { getImageSrc } from "@/lib/payload-cms";
+
+export const prerender = false;
+
+const locale = readLocale(Astro.url, Astro.cookies);
+const slug = Astro.params.slug;
+const page = slug ? await getPublishedPageBySlug(slug, locale) : null;
+
+if (!page) {
+  Astro.response.status = 404;
+}
+
+const archives = page ? await loadPageArchives(page.layout, locale) : new Map();
+---
+
+{page ? (
+  <MainLayout
+    title={page.meta?.title || `${page.title} | Fityandhiya Islam Nugroho`}
+    description={page.meta?.description || ""}
+    ogImage={
+      page.meta?.image && typeof page.meta.image === "object"
+        ? getImageSrc(page.meta.image.url || "")
+        : undefined
+    }
+    disableWrapper
+  >
+    <PageHeroRenderer hero={page.hero} />
+    <PageLayoutRenderer
+      client:load
+      blocks={page.layout}
+      archives={archives}
+      locale={locale}
+      {...(PUBLIC_TURNSTILE_SITE_KEY !== undefined
+        ? { turnstileSiteKey: PUBLIC_TURNSTILE_SITE_KEY }
+        : {})}
+    />
+  </MainLayout>
+) : (
+  <MainLayout
+    title="Page Not Found"
+    description="Oops! The page you're looking for doesn't exist."
+  >
+    <div class="text-center">
+      <AlertTriangle size={64} className="text-destructive mx-auto" />
+      <h1 class="mt-4 text-4xl font-bold">404 Not Found</h1>
+      <p class="mt-2 text-lg">
+        Oops! The page you're looking for doesn't exist.
+      </p>
+      <Link href="/" variant="default" className="mt-4">Go Home</Link>
+    </div>
+  </MainLayout>
+)}
